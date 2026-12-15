@@ -124,3 +124,33 @@ ecosystem() {
 
   echo
 }
+
+# ==============================================================================
+# Clean Help Menus (-h / --help)
+# ==============================================================================
+functions[_symphony_core]=$functions[symphony]
+symphony() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    print -u2 "\nUsage: symphony [seconds | pre | post | wrap <cmd...>]\n  [seconds]      Stream live Apple connectivity calls as NDJSON (0 = continuous)\n  pre | post     Emit point-in-time AWDL & USB hardware state\n  wrap <cmd...>  Execute command between pre and post snapshots\n"
+    return 0
+  fi
+  _symphony_core "$@"
+}
+
+functions[_conductor_core]=$functions[conductor]
+conductor() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    print -u2 "\nUsage: conductor [criteria...] [seconds] [--level=info|debug] [--fmt=raw|compact]\n  layer=   wifi | bt | wired | cloud | sim | accessory | ipod\n  eco=     all | wired | bluetooth | display_audio | continuity\n  daemon=  Exact process name (e.g., rapportd, bluetoothd)\n  api=     Subsystem prefix (e.g., com.apple.sharing)\n  msg=     Payload substring match\n  depth=   Recursion depth (1..4)\n  not=     Exclude matching substring\n"
+    return 0
+  fi
+  _conductor_core "$@"
+}
+
+functions[_ecosystem_core]=$functions[ecosystem]
+ecosystem() {
+  if [[ "$1" == "-h" || "$1" == "--help" ]]; then
+    print -u2 "\nUsage: ecosystem\n  Emits a deduplicated NDJSON list of all currently connected hardware and accessories.\n"
+    return 0
+  fi
+  _ecosystem_core "$@"
+}
