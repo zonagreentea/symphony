@@ -77,24 +77,26 @@ conductor() {
 ecosystem() {
   local -A seen
   local line val bus block="" q='"'
-  printf "\n"
+  echo
 
   _add_hw() {
     local kind="$1" name="${2#"${2%%[![:space:]]*}"}"
     name="${name%"${name##*[![:space:]]}"}"; name="${name//$q/}"; name="${name//;/}"; name="${name%:}"
-    [[ -z "$name" || "$name" == "0" || "$name" == "1" || "$name" == USB*Bus || "$name" == Host\ Controller* ]] && return
+    case "$name" in
+      ""|0|1|USB*|Host\ Controller*|Apple\ T2*|Internal\ Memory*|Built-in*|Devices\ \(0\)*|Connected|Not\ Connected|Bluetooth|Audio|Graphics/Displays|Displays) return ;;
+    esac
     local key="${kind}:${name}"
     (( ${+seen[$key]} )) && return
     seen[$key]=1
     print -r -- '{"status":"connected","type":"'"$kind"'","hardware":"'"$name"'"}'
   }
 
-  # 1. Host Mac
+  # 1. Host Mac (This Computer)
   _add_hw "host" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
 
-  # 2. All Connected USB Devices & Accessories
-  for line in "${(@f)$(system_profiler SPUSBDataType 2>/dev/null)}"; do
-    [[ "$line" == "        "* && "$line" != "          "* && "$line" == *: ]] && _add_hw "usb" "$line"
+  # 2. All Connected USB, Thunderbolt, FireWire & HID Hardware/Accessories
+  for line in "${(@f)$(system_profiler SPUSBDataType SPThunderboltDataType 2>/dev/null)}"; do
+    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "wired" "$line"
   done
   for bus in IOUSB IOThunderbolt IOFireWire IOHIDDevice; do
     for line in "${(@f)$(ioreg -p "$bus" -l -w 0 2>/dev/null)}"; do
@@ -102,23 +104,23 @@ ecosystem() {
     done
   done
 
-  # 3. All Connected Bluetooth Peripherals & Accessories
+  # 3. All Actively Connected Bluetooth Peripherals & Accessories
   for line in "${(@f)$(system_profiler SPBluetoothDataType 2>/dev/null)}"; do
-    [[ "$line" == "      Connected:" ]] && { block="yes"; continue; }
-    [[ "$line" == "      Not Connected:" ]] && { block="no"; continue; }
-    [[ "$block" == "yes" && "$line" == "        "* && "$line" != "          "* && "$line" == *: ]] && _add_hw "bluetooth" "$line"
+    [[ "$line" == *"Connected:"* && "$line" != *"Not Connected:"* ]] && { block="yes"; continue; }
+    [[ "$line" == *"Not Connected:"* ]] && { block="no"; continue; }
+    [[ "$block" == "yes" && "$line" == *":" && "$line" != *": "* ]] && _add_hw "bluetooth" "$line"
   done
 
-  # 4. Connected Displays & Audio Accessories
+  # 4. Connected Displays & Audio Devices
   for line in "${(@f)$(system_profiler SPDisplaysDataType SPAudioDataType 2>/dev/null)}"; do
-    [[ "$line" == "        "* && "$line" != "          "* && "$line" == *: ]] && _add_hw "display_or_audio" "$line"
+    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "display_audio" "$line"
   done
 
   # 5. Live Nearby Continuity Hardware
   for line in "${(@f)$(/usr/bin/log show --last 2m --style compact --predicate 'process == "ContinuityCaptureAgent" AND eventMessage CONTAINS "Nearby:1"' 2>/dev/null)}"; do
     val="${line#*Name:}"; val="${val%% Capabilities:*}"
-    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity_wireless" "$val"
+    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity" "$val"
   done
 
-  printf "\n"
+  echo
 }
