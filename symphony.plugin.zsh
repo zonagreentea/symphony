@@ -77,7 +77,7 @@ conductor() {
 ecosystem() {
   local -A seen
   local line val bus block="" q='"'
-  print ""
+  printf "\n"
 
   _add_hw() {
     local kind="$1" name="${2#"${2%%[![:space:]]*}"}"
@@ -120,5 +120,5 @@ ecosystem() {
     [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity_wireless" "$val"
   done
 
-  print ""
+  printf "\n"
 }
