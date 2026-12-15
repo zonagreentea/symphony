@@ -70,3 +70,55 @@ conductor() {
   }
   print ""; _sym_coproc "$level" "$dur" "$d" _sym_filter; print ""
 }
+
+# ==============================================================================
+# 5. ECOSYSTEM — All Currently Connected Hardware & Accessories (Apple + 3rd Party)
+# ==============================================================================
+ecosystem() {
+  local -A seen
+  local line val bus block="" q='"'
+  print ""
+
+  _add_hw() {
+    local kind="$1" name="${2#"${2%%[![:space:]]*}"}"
+    name="${name%"${name##*[![:space:]]}"}"; name="${name//$q/}"; name="${name//;/}"; name="${name%:}"
+    [[ -z "$name" || "$name" == "0" || "$name" == "1" || "$name" == USB*Bus || "$name" == Host\ Controller* ]] && return
+    local key="${kind}:${name}"
+    (( ${+seen[$key]} )) && return
+    seen[$key]=1
+    print -r -- '{"status":"connected","type":"'"$kind"'","hardware":"'"$name"'"}'
+  }
+
+  # 1. Host Mac
+  _add_hw "host" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
+
+  # 2. All Connected USB Devices & Accessories
+  for line in "${(@f)$(system_profiler SPUSBDataType 2>/dev/null)}"; do
+    [[ "$line" == "        "* && "$line" != "          "* && "$line" == *: ]] && _add_hw "usb" "$line"
+  done
+  for bus in IOUSB IOThunderbolt IOFireWire IOHIDDevice; do
+    for line in "${(@f)$(ioreg -p "$bus" -l -w 0 2>/dev/null)}"; do
+      case "$line" in (*Product\ Name\ =*|*Device\ Name\ =*) _add_hw "bus_${bus:l}" "${line#*= }" ;; esac
+    done
+  done
+
+  # 3. All Connected Bluetooth Peripherals & Accessories
+  for line in "${(@f)$(system_profiler SPBluetoothDataType 2>/dev/null)}"; do
+    [[ "$line" == "      Connected:" ]] && { block="yes"; continue; }
+    [[ "$line" == "      Not Connected:" ]] && { block="no"; continue; }
+    [[ "$block" == "yes" && "$line" == "        "* && "$line" != "          "* && "$line" == *: ]] && _add_hw "bluetooth" "$line"
+  done
+
+  # 4. Connected Displays & Audio Accessories
+  for line in "${(@f)$(system_profiler SPDisplaysDataType SPAudioDataType 2>/dev/null)}"; do
+    [[ "$line" == "        "* && "$line" != "          "* && "$line" == *: ]] && _add_hw "display_or_audio" "$line"
+  done
+
+  # 5. Live Nearby Continuity Hardware
+  for line in "${(@f)$(/usr/bin/log show --last 2m --style compact --predicate 'process == "ContinuityCaptureAgent" AND eventMessage CONTAINS "Nearby:1"' 2>/dev/null)}"; do
+    val="${line#*Name:}"; val="${val%% Capabilities:*}"
+    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity_wireless" "$val"
+  done
+
+  print ""
+}
