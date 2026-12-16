@@ -35,7 +35,7 @@ conductor --fmt=compact --level=debug
 ecosystem
 ```
 
-The default event and inventory output is NDJSON: one JSON object per line, suitable for tools such as `jq`. `conductor --fmt=compact` is intended for interactive reading.
+The default event and inventory output is NDJSON: one JSON object per line, suitable for tools such as `jq`. `ecosystem` uses explicit observation states: `local` for the host Mac, `connected` for peripherals reported as attached or actively connected, `detected` for hardware reported by system inventory, and `nearby` for devices observed in recent Continuity logs. These states describe the source evidence; they are not interchangeable. `conductor --fmt=compact` is intended for interactive reading.
 
 ## Compatibility
 
