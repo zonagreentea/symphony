@@ -1,15 +1,50 @@
 # Symphony
 
-Pure native Zsh library for streaming, filtering, and auditing real-time Apple ecosystem device-to-device connections and connected hardware as NDJSON.
+A native Zsh library for observing and inspecting macOS connectivity activity and hardware. Symphony uses built-in macOS tools and emits newline-delimited JSON (NDJSON) for pipelines and automation.
 
 ## Commands
-- **symphony**: Stream real-time Apple connectivity API calls (`symphony 5`, `pre`, `post`, `wrap`).
-- **conductor**: Filter live calls using `key=value` criteria (`layer=`, `eco=`, `daemon=`, `api=`, `msg=`, `depth=`, `not=`) and positional seconds (`conductor layer=ipod 10`).
-- **ecosystem**: Deduplicated NDJSON inventory of all currently connected hardware and accessories.
+
+- **`symphony`** — stream selected Apple connectivity log events as NDJSON.
+- **`conductor`** — filter the live event stream by subsystem, process, message, layer, ecosystem category, or recursion depth.
+- **`ecosystem`** — inventory hardware and nearby-device observations gathered from macOS system reports, I/O Registry data, and recent Continuity logs.
+
+These commands observe what macOS exposes. They do not imply that every discovered device is currently connected, paired, trusted, or available for every operation.
 
 ## Installation
+
 ```zsh
-git clone https://github.com ~/symphony
-echo "source ~/symphony/symphony.plugin.zsh" >> ~/.zshrc
+git clone https://github.com/zonagreentea/symphony.git ~/symphony
+echo 'source ~/symphony/symphony.plugin.zsh' >> ~/.zshrc
 source ~/.zshrc
 ```
+
+## Usage
+
+```zsh
+symphony --help
+symphony 5
+symphony pre
+symphony post
+symphony wrap -- <command>
+
+conductor --help
+conductor layer=bt 10
+conductor daemon=rapportd --dur=10
+conductor --fmt=compact --level=debug
+
+ecosystem
+```
+
+The default event and inventory output is NDJSON: one JSON object per line, suitable for tools such as `jq`. `conductor --fmt=compact` is intended for interactive reading.
+
+## Compatibility
+
+Symphony currently targets macOS and relies on built-in command-line interfaces such as `log`, `system_profiler`, `ioreg`, and `ifconfig`. Available observations vary by macOS release, hardware, permissions, and the APIs Apple exposes. A device appearing in an inventory is not proof of an active or authorized connection.
+
+## Design principles
+
+- Prefer native, documented macOS interfaces.
+- Report observed state without overstating connection or authorization.
+- Keep command output predictable and composable.
+- Avoid changing the user's shell environment beyond defining Symphony commands and optional completions.
+- Add capabilities only when they improve compatibility or usability without unnecessary complexity.
