@@ -57,8 +57,6 @@ symphony() {
   local mode="stream" dur=0 d=$(( ${_SYMPHONY_DEPTH:-0} + 1 ))
   (( d > 4 )) && return 1
   if [[ "$1" == <-> ]]; then dur="$1"; elif [[ -n "$1" ]]; then mode="$1"; [[ "$2" == <-> ]] && dur="$2"; fi
-  (( d == 1 )) && print
-
   case "$mode" in
     pre|post)
       local awdl="down"; [[ "$(ifconfig awdl0 2>/dev/null)" == *"status: active"* ]] && awdl="active"
@@ -72,7 +70,6 @@ symphony() {
       _SYMPHONY_DEPTH=$d symphony pre
       _SYMPHONY_DEPTH=$d "$@"; local rc=$?
       _SYMPHONY_DEPTH=$d symphony post
-      (( d == 1 )) && print
       return $rc
       ;;
     stream)
@@ -80,7 +77,6 @@ symphony() {
       _sym_coproc "info" "$dur" "$d" _sym_emit
       ;;
   esac
-  (( d == 1 )) && print
 }
 
 # 2. CONDUCTOR — Native Zsh Criteria Filter (zparseopts + Associative Layer Lookup)
@@ -150,9 +146,7 @@ conductor() {
     fi
   }
 
-  print
   _sym_coproc "$level" "$dur" "$d" _sym_filter
-  print
 }
 
 # 3. ECOSYSTEM — Native Zsh Deduplicated Connected Hardware Inventory
@@ -168,50 +162,49 @@ ecosystem() {
 
   local -A seen
   local line val bus block="" q='"'
-  print
 
   _add_hw() {
-    local kind="$1" name="${${2#"${2%%[![:space:]]*}"}%"${2##*[![:space:]]}"}"
-    name="${${name//$q/}//;/}"; name="${name%:}"
+    local kind="$1" status="$2" name="${${3#"${3%%[![:space:]]*}"}%"${3##*[![:space:]]}"}"
+    name="${name%:}"
+    name="${name#\"}"; name="${name%\"}"
+    name="$(printf '%s' "$name" | /usr/bin/sed 's/\\/\\\\/g; s/"/\\"/g')"
     case "$name" in
       ""|0|1|USB*|Host\ Controller*|Apple\ T2*|Internal\ Memory*|Built-in*|Devices\ \(0\)*|Connected|Not\ Connected|Bluetooth|Audio|Graphics/Displays|Displays) return ;;
     esac
     (( ${+seen[${kind}:${name}]} )) && return
     seen[${kind}:${name}]=1
-    print -r -- '{"status":"connected","type":"'"$kind"'","hardware":"'"$name"'"}'
+    print -r -- '{"status":"'"$status"'","type":"'"$kind"'","hardware":"'"$name"'"}'
   }
 
-  _add_hw "host" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
+  _add_hw "host" "local" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
 
   for line in "${(@f)$(system_profiler SPUSBDataType SPThunderboltDataType 2>/dev/null)}"; do
-    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "wired" "$line"
+    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "wired" "connected" "$line"
   done
   for bus in IOUSB IOThunderbolt IOFireWire IOHIDDevice; do
     for line in "${(@f)$(ioreg -p "$bus" -l -w 0 2>/dev/null)}"; do
-      case "$line" in (*Product\ Name\ =*|*Device\ Name\ =*) _add_hw "bus_${bus:l}" "${line#*= }" ;; esac
+      case "$line" in (*Product\ Name\ =*|*Device\ Name\ =*) _add_hw "bus_${bus:l}" "connected" "${line#*= }" ;; esac
     done
   done
 
   for line in "${(@f)$(system_profiler SPBluetoothDataType 2>/dev/null)}"; do
     [[ "$line" == *"Connected:"* && "$line" != *"Not Connected:"* ]] && { block="yes"; continue; }
     [[ "$line" == *"Not Connected:"* ]] && { block="no"; continue; }
-    [[ "$block" == "yes" && "$line" == *":" && "$line" != *": "* ]] && _add_hw "bluetooth" "$line"
+    [[ "$block" == "yes" && "$line" == *":" && "$line" != *": "* ]] && _add_hw "bluetooth" "connected" "$line"
   done
 
   for line in "${(@f)$(system_profiler SPDisplaysDataType SPAudioDataType 2>/dev/null)}"; do
-    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "display_audio" "$line"
+    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "display_audio" "detected" "$line"
   done
 
   for line in "${(@f)$(/usr/bin/log show --last 2m --style compact --predicate 'process == "ContinuityCaptureAgent" AND eventMessage CONTAINS "Nearby:1"' 2>/dev/null)}"; do
     val="${${line#*Name:}%% Capabilities:*}"
-    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity" "$val"
+    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity" "nearby" "$val"
   done
 
-  print
 }
 
 # 4. ZSH COMPLETION SYSTEM (compdef)
-autoload -Uz compinit && compinit -C 2>/dev/null
 
 _symphony_comp() {
   local -a subcmds=('pre:Pre-connect AWDL & USB snapshot' 'post:Post-connect AWDL & USB snapshot' 'wrap:Wrap command in pre/post snapshots')
@@ -230,4 +223,7 @@ _conductor_comp() {
   _describe -t criteria 'conductor criteria' keys
 }
 
-(( $+functions[compdef] )) && { compdef _symphony_comp symphony; compdef _conductor_comp conductor; }
+if (( $+functions[compdef] )); then
+  compdef _symphony_comp symphony
+  compdef _conductor_comp conductor
+fi
