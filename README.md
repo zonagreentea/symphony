@@ -25,7 +25,7 @@ symphony --help
 symphony 5
 symphony pre
 symphony post
-symphony wrap -- <command>
+symphony wrap <command...>
 
 conductor --help
 conductor layer=bt 10
