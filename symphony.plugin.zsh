@@ -164,40 +164,40 @@ ecosystem() {
   local line val bus block="" q='"'
 
   _add_hw() {
-    local kind="$1" name="${${2#"${2%%[![:space:]]*}"}%"${2##*[![:space:]]}"}"
+    local kind="$1" status="$2" name="${${3#"${3%%[![:space:]]*}"}%"${3##*[![:space:]]}"}"
     name="${${name//$q/}//;/}"; name="${name%:}"
     case "$name" in
       ""|0|1|USB*|Host\ Controller*|Apple\ T2*|Internal\ Memory*|Built-in*|Devices\ \(0\)*|Connected|Not\ Connected|Bluetooth|Audio|Graphics/Displays|Displays) return ;;
     esac
     (( ${+seen[${kind}:${name}]} )) && return
     seen[${kind}:${name}]=1
-    print -r -- '{"status":"connected","type":"'"$kind"'","hardware":"'"$name"'"}'
+    print -r -- '{"status":"'"$status"'","type":"'"$kind"'","hardware":"'"$name"'"}'
   }
 
-  _add_hw "host" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
+  _add_hw "host" "local" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
 
   for line in "${(@f)$(system_profiler SPUSBDataType SPThunderboltDataType 2>/dev/null)}"; do
-    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "wired" "$line"
+    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "wired" "connected" "$line"
   done
   for bus in IOUSB IOThunderbolt IOFireWire IOHIDDevice; do
     for line in "${(@f)$(ioreg -p "$bus" -l -w 0 2>/dev/null)}"; do
-      case "$line" in (*Product\ Name\ =*|*Device\ Name\ =*) _add_hw "bus_${bus:l}" "${line#*= }" ;; esac
+      case "$line" in (*Product\ Name\ =*|*Device\ Name\ =*) _add_hw "bus_${bus:l}" "connected" "${line#*= }" ;; esac
     done
   done
 
   for line in "${(@f)$(system_profiler SPBluetoothDataType 2>/dev/null)}"; do
     [[ "$line" == *"Connected:"* && "$line" != *"Not Connected:"* ]] && { block="yes"; continue; }
     [[ "$line" == *"Not Connected:"* ]] && { block="no"; continue; }
-    [[ "$block" == "yes" && "$line" == *":" && "$line" != *": "* ]] && _add_hw "bluetooth" "$line"
+    [[ "$block" == "yes" && "$line" == *":" && "$line" != *": "* ]] && _add_hw "bluetooth" "connected" "$line"
   done
 
   for line in "${(@f)$(system_profiler SPDisplaysDataType SPAudioDataType 2>/dev/null)}"; do
-    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "display_audio" "$line"
+    [[ "$line" == *":" && "$line" != *": "* ]] && _add_hw "display_audio" "detected" "$line"
   done
 
   for line in "${(@f)$(/usr/bin/log show --last 2m --style compact --predicate 'process == "ContinuityCaptureAgent" AND eventMessage CONTAINS "Nearby:1"' 2>/dev/null)}"; do
     val="${${line#*Name:}%% Capabilities:*}"
-    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity" "$val"
+    [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity" "nearby" "$val"
   done
 
 }
