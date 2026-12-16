@@ -166,7 +166,7 @@ ecosystem() {
   _add_hw() {
     local kind="$1" status="$2" name="${${3#"${3%%[![:space:]]*}"}%"${3##*[![:space:]]}"}"
     name="${name%:}"
-    name="$(printf '%s' "$name" | /usr/bin/sed 's/\\\\/\\\\\\\\/g; s/"/\\\\"/g')"
+    name="$(printf '%s' "$name" | /usr/bin/sed 's/\\/\\\\/g; s/"/\\"/g')"
     case "$name" in
       ""|0|1|USB*|Host\ Controller*|Apple\ T2*|Internal\ Memory*|Built-in*|Devices\ \(0\)*|Connected|Not\ Connected|Bluetooth|Audio|Graphics/Displays|Displays) return ;;
     esac
