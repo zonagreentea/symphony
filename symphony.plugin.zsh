@@ -57,8 +57,6 @@ symphony() {
   local mode="stream" dur=0 d=$(( ${_SYMPHONY_DEPTH:-0} + 1 ))
   (( d > 4 )) && return 1
   if [[ "$1" == <-> ]]; then dur="$1"; elif [[ -n "$1" ]]; then mode="$1"; [[ "$2" == <-> ]] && dur="$2"; fi
-  (( d == 1 )) && print
-
   case "$mode" in
     pre|post)
       local awdl="down"; [[ "$(ifconfig awdl0 2>/dev/null)" == *"status: active"* ]] && awdl="active"
@@ -72,7 +70,6 @@ symphony() {
       _SYMPHONY_DEPTH=$d symphony pre
       _SYMPHONY_DEPTH=$d "$@"; local rc=$?
       _SYMPHONY_DEPTH=$d symphony post
-      (( d == 1 )) && print
       return $rc
       ;;
     stream)
@@ -80,7 +77,6 @@ symphony() {
       _sym_coproc "info" "$dur" "$d" _sym_emit
       ;;
   esac
-  (( d == 1 )) && print
 }
 
 # 2. CONDUCTOR — Native Zsh Criteria Filter (zparseopts + Associative Layer Lookup)
@@ -150,9 +146,7 @@ conductor() {
     fi
   }
 
-  print
   _sym_coproc "$level" "$dur" "$d" _sym_filter
-  print
 }
 
 # 3. ECOSYSTEM — Native Zsh Deduplicated Connected Hardware Inventory
@@ -168,7 +162,6 @@ ecosystem() {
 
   local -A seen
   local line val bus block="" q='"'
-  print
 
   _add_hw() {
     local kind="$1" name="${${2#"${2%%[![:space:]]*}"}%"${2##*[![:space:]]}"}"
@@ -207,11 +200,9 @@ ecosystem() {
     [[ -n "$val" && "$val" != "$line" ]] && _add_hw "continuity" "$val"
   done
 
-  print
 }
 
 # 4. ZSH COMPLETION SYSTEM (compdef)
-autoload -Uz compinit && compinit -C 2>/dev/null
 
 _symphony_comp() {
   local -a subcmds=('pre:Pre-connect AWDL & USB snapshot' 'post:Post-connect AWDL & USB snapshot' 'wrap:Wrap command in pre/post snapshots')
@@ -230,4 +221,7 @@ _conductor_comp() {
   _describe -t criteria 'conductor criteria' keys
 }
 
-(( $+functions[compdef] )) && { compdef _symphony_comp symphony; compdef _conductor_comp conductor; }
+if (( $+functions[compdef] )); then
+  compdef _symphony_comp symphony
+  compdef _conductor_comp conductor
+fi
