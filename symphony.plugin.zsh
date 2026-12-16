@@ -164,7 +164,7 @@ ecosystem() {
   local line val bus block="" q='"'
 
   _add_hw() {
-    local kind="$1" status="$2" name="${${3#"${3%%[![:space:]]*}"}%"${3##*[![:space:]]}"}"
+    local kind="$1" device_state="$2" name="${${3#"${3%%[![:space:]]*}"}%"${3##*[![:space:]]}"}"
     name="${name%:}"
     name="${name#\"}"; name="${name%\"}"
     name="$(printf '%s' "$name" | /usr/bin/sed 's/\\/\\\\/g; s/"/\\"/g')"
@@ -173,7 +173,7 @@ ecosystem() {
     esac
     (( ${+seen[${kind}:${name}]} )) && return
     seen[${kind}:${name}]=1
-    print -r -- '{"status":"'"$status"'","type":"'"$kind"'","hardware":"'"$name"'"}'
+    print -r -- '{"status":"'"$device_state"'","type":"'"$kind"'","hardware":"'"$name"'"}'
   }
 
   _add_hw "host" "local" "$(scutil --get ComputerName 2>/dev/null) ($(sysctl -n hw.model 2>/dev/null))"
